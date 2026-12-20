@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="christmas">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>晖爸成长树 · 把成长挂在星光里</title>
+  <meta name="description" content="在设备本地保存宝宝成长照片，用3D粒子与手势点亮家庭回忆。"><meta name="theme-color" content="#081522">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"}}</script>
+</head>
+<body>
+  <div id="loader"><div class="spinner"></div><div class="loader-text">正在点亮成长星光</div></div>
+  <div id="canvas-container" aria-hidden="true"></div><div class="ambient-vignette" aria-hidden="true"></div>
+  <main id="ui-layer">
+    <header class="brand-block"><div class="brand-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V10m0 2C8 12 5 9 5 5c4 0 7 3 7 7Zm0 3c4 0 7-3 7-7-4 0-7 3-7 7Z"/></svg> 晖爸育儿代码</div><h1>把成长挂在星光里</h1><p>宝宝的成长树</p></header>
+    <aside class="memory-card" id="memory-card" aria-live="polite">
+      <button class="card-collapse" id="card-collapse" type="button" aria-label="折叠成长卡片">›</button>
+      <button class="card-close" id="card-close" type="button" aria-label="关闭成长卡片">×</button>
+      <div class="memory-photo-shell"><div class="memory-placeholder" id="memory-placeholder">✦<br><small>导入照片，点亮成长瞬间</small></div><img id="memory-preview" alt="当前成长照片" hidden></div>
+      <input class="memory-title" id="memory-title" value="我们的成长瞬间" aria-label="成长事件标题">
+      <div class="memory-meta"><input id="memory-date" type="date" aria-label="拍摄日期"><input id="memory-age" placeholder="宝宝当时的年龄" aria-label="宝宝当时的年龄"></div>
+      <textarea id="memory-story" rows="3" placeholder="写下这个瞬间的成长故事……" aria-label="成长故事"></textarea>
+      <div class="memory-actions"><button id="prev-memory" type="button" aria-label="上一张">‹</button><span id="memory-count">0 / 0</span><button id="next-memory" type="button" aria-label="下一张">›</button></div>
+      <button class="save-memory" id="save-memory" type="button">保存成长信息</button>
+    </aside>
+    <nav class="dock" aria-label="成长树工具栏">
+      <button class="dock-button" id="import-btn" type="button"><span class="line-icon">＋</span><b>导入照片</b></button>
+      <button class="dock-button" id="help-btn" type="button"><span>♙</span><b>手势控制</b></button>
+      <button class="dock-button" id="memories-btn" type="button"><span>▱</span><b>成长回忆</b></button>
+      <button class="dock-button" id="photo-wall-btn" type="button"><span>▦</span><b>照片墙</b></button>
+      <button class="dock-button" id="caption-layout-btn" type="button"><span>▤</span><b>字幕布局</b></button>
+      <button class="dock-button" id="theme-btn" type="button"><span>✦</span><b>主题切换</b></button>
+      <button class="dock-button theme-shape-button" id="theme-shape-btn" type="button"><span>◎</span><b>主题形态</b></button>
+      <button class="dock-button birthday-only" id="birthday-settings-btn" type="button"><span>⚙</span><b>生日设置</b></button>
+      <button class="dock-button birthday-only" id="ceremony-btn" type="button"><span>▷</span><b>生日仪式</b></button>
+      <button class="dock-button" id="camera-btn" type="button"><span>◉</span><b>关闭摄像头</b></button>
+      <button class="dock-button" id="fullscreen-btn" type="button"><span>⛶</span><b>全屏</b></button>
+    </nav>
+    <div class="import-menu" id="import-menu" hidden>
+      <label>选择照片<input type="file" id="file-input" multiple accept="image/*"></label>
+      <label>选择文件夹<input type="file" id="folder-input" webkitdirectory directory multiple></label>
+    </div>
+    <div class="signature">晖爸育儿代码出品</div>
+  </main>
+  <section class="story-caption" id="story-caption" hidden aria-live="polite">
+    <div class="caption-kicker" id="caption-meta"></div>
+    <h2 id="caption-title"></h2>
+    <p id="caption-story"></p>
+  </section>
+  <section class="wall-caption" id="wall-caption" hidden aria-live="polite"><small>OUR GROWING MOMENTS</small><h2 id="wall-title">祝宝宝生日快乐</h2><p id="wall-subtitle">每一个成长瞬间，都值得被点亮。</p><button id="wall-caption-settings" type="button">编辑 Ending 字幕</button></section>
+  <section class="wall-settings" id="wall-settings" hidden><div class="settings-head"><h2>照片墙 Ending 字幕</h2><button id="wall-settings-close" type="button">×</button></div><label>主标题<input id="wall-title-input" value="祝宝宝生日快乐"></label><label>副标题<textarea id="wall-subtitle-input" rows="3">每一个成长瞬间，都值得被点亮。</textarea></label><div class="settings-actions"><button id="wall-settings-save" type="button">保存并展示</button><button id="wall-exit" type="button">退出照片墙</button></div></section>
+  <button class="exit-presentation" id="exit-presentation" type="button" aria-label="退出全屏展示">退出展示</button>
+  <section class="birthday-settings" id="birthday-settings" hidden>
+    <div class="settings-head"><div><small>生日主题专属</small><h2>宝宝的生日成长派对</h2></div><button id="birthday-settings-close" type="button">×</button></div>
+    <div class="settings-grid">
+      <label>宝宝昵称<input id="birthday-nickname" value="宝宝"></label>
+      <label>宝宝年龄<input id="birthday-age" type="number" min="0" max="99" value="1"></label>
+      <label>生日日期<input id="birthday-date" type="date"></label>
+      <label>数字蜡烛颜色<input id="birthday-candle-color" type="color" value="#FFD76A"></label>
+      <label class="span-2">聚合形态<select id="birthday-shape"><option value="cake">三层生日蛋糕</option><option value="number">宝宝年龄数字</option></select></label>
+      <label class="span-2">生日祝福<input id="birthday-blessing" value="祝宝宝生日快乐"></label>
+      <label class="span-2">家庭祝福<textarea id="birthday-family-blessing" rows="2" placeholder="爸爸妈妈愿你健康、快乐、勇敢长大"></textarea></label>
+      <label>自动播放速度<select id="birthday-speed"><option value="0.75">舒缓</option><option value="1" selected>标准</option><option value="1.5">欢快</option></select></label>
+      <label>动画强度<select id="birthday-intensity"><option value="low">轻柔</option><option value="medium" selected>标准</option><option value="high">热烈</option></select></label>
+      <label class="span-2 music-label">本地背景音乐（默认静音）<input id="birthday-music" type="file" accept="audio/*"><button id="birthday-music-toggle" type="button" disabled>播放音乐</button></label>
+    </div>
+    <div class="settings-actions"><button id="birthday-apply" type="button">应用生日设置</button><button id="birthday-autoplay" type="button">一键播放完整仪式</button></div>
+  </section>
+  <section class="ceremony-overlay" id="ceremony-overlay" hidden><div class="ceremony-step" id="ceremony-step"></div><h2 id="ceremony-title"></h2><p id="ceremony-message"></p><button id="ceremony-next" type="button">下一步</button></section>
+  <section id="onboarding" hidden><div class="onboarding-card"><div class="eyebrow">亲子手势互动</div><h2>用手势点亮成长树</h2>
+    <ul class="gesture-list"><li><span>✊</span><strong>握拳</strong><small>粒子聚合成主题主体</small></li><li><span>🖐️</span><strong>张开手掌</strong><small>粒子散开成星空</small></li><li><span>🙌</span><strong>双手张开</strong><small>平铺全部照片墙</small></li><li><span>🤏</span><strong>双指捏合</strong><small>选中并放大照片</small></li></ul>
+    <p class="privacy-note">摄像头画面只在当前设备中用于手势识别，不上传、不保存。没有摄像头时仍可使用鼠标、触屏及键盘操作。</p><button class="primary-btn" id="onboarding-close" type="button">开始体验</button>
+  </div></section>
+  <div id="webcam-wrapper"><video id="webcam" autoplay playsinline muted></video><div id="debug-info">—</div><div id="status-info">正在初始化…</div></div>
+  <div class="toast" id="toast" role="status"></div><script type="module" src="js/main.js"></script>
+</body></html>
