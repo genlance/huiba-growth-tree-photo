@@ -63,6 +63,7 @@ export function initUI() {
         document.querySelector('#camera-btn b').textContent = cameraEnabled ? '关闭摄像头' : '开启摄像头';
     });
     window.addEventListener('huiba:photo-wall-request', () => enterPhotoWall());
+    window.addEventListener('huiba:photo-wall-exit', () => exitPhotoWall());
     window.addEventListener('resize', () => { if (STATE.mode === 'WALL') setPhotoWall(true); });
     initWallUI();
     window.addEventListener('keydown', onKeyDown);
@@ -97,12 +98,32 @@ function saveWallCopy() {
 }
 
 function togglePhotoWall() { if (STATE.mode === 'WALL') exitPhotoWall(); else enterPhotoWall(); }
+function renderPhotoWallGrid() {
+    const grid = document.getElementById('photo-wall-grid');
+    grid.replaceChildren();
+    const count = memories.length;
+    const columns = Math.max(3, Math.ceil(Math.sqrt(count * (window.innerWidth / Math.max(window.innerHeight, 1)))));
+    grid.style.setProperty('--wall-cols', columns);
+    memories.forEach((item, index) => {
+        const tile = document.createElement('figure');
+        tile.className = 'photo-wall-tile';
+        tile.style.animationDelay = `${Math.min(index * 18, 420)}ms`;
+        const image = document.createElement('img');
+        image.src = item.previewUrl;
+        image.alt = displayEvent(item.event);
+        image.loading = 'eager';
+        tile.append(image);
+        grid.append(tile);
+    });
+}
 function enterPhotoWall() {
     if (!photoCount()) return toast('请先导入照片');
     STATE.mode = 'WALL'; STATE.focusTarget = null;
     setPhotoWall(true);
+    renderPhotoWallGrid();
     if (document.documentElement.dataset.theme === 'birthday') setBirthdayActive(false);
     document.body.classList.add('wall-mode');
+    document.getElementById('photo-wall-stage').hidden = false;
     document.getElementById('wall-caption').hidden = false;
     document.querySelector('#photo-wall-btn b').textContent = '退出照片墙';
     toast('照片墙已展开 · 双手张开也可触发');
@@ -112,6 +133,7 @@ function exitPhotoWall() {
     setPhotoWall(false);
     if (document.documentElement.dataset.theme === 'birthday') setBirthdayActive(true);
     document.body.classList.remove('wall-mode');
+    document.getElementById('photo-wall-stage').hidden = true;
     document.getElementById('wall-caption').hidden = true;
     document.getElementById('wall-settings').hidden = true;
     document.querySelector('#photo-wall-btn b').textContent = '照片墙';
@@ -134,6 +156,7 @@ function onPhotoReady(event) {
     memories.push(event.detail);
     currentIndex = memories.length - 1;
     renderMemory();
+    if (STATE.mode === 'WALL') renderPhotoWallGrid();
     toast('照片已保存在这台设备');
 }
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mainGroup, clock } from './scene.js';
 
-let root, candle, flame, celebration, stageGlow;
+let root, candle, flame, celebration, stageGlow, numberHero;
 let active = false;
 let profile = { nickname: '宝宝', age: 1, blessing: '祝宝宝生日快乐', candleColor: '#FFD76A' };
 
@@ -27,6 +27,13 @@ export function initBirthdayExperience() {
     candle = createCandle(profile.age, profile.candleColor);
     candle.position.set(0, 5.8, 0);
     root.add(candle);
+
+    numberHero = createNumberSprite(profile.age, profile.candleColor);
+    numberHero.scale.set(13.5, 13.5, 1);
+    numberHero.position.set(0, 0, -2.2);
+    numberHero.material.opacity = 0.34;
+    numberHero.visible = profile.shape === 'number';
+    root.add(numberHero);
 
     celebration = createCelebration();
     celebration.visible = false;
@@ -109,6 +116,13 @@ export function setBirthdayProfile(next) {
     candle = createCandle(profile.age, profile.candleColor);
     candle.position.set(0, 5.8, 0);
     root.add(candle);
+    if (numberHero) root.remove(numberHero);
+    numberHero = createNumberSprite(profile.age, profile.candleColor);
+    numberHero.scale.set(13.5, 13.5, 1);
+    numberHero.position.set(0, 0, -2.2);
+    numberHero.material.opacity = 0.34;
+    numberHero.visible = profile.shape === 'number';
+    root.add(numberHero);
 }
 
 export function setBirthdayStage(stage) {

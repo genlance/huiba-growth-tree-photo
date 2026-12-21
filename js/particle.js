@@ -48,6 +48,7 @@ export class Particle {
         this.posScatter = new THREE.Vector3();
         this.posWall = new THREE.Vector3();
         this.baseScale = mesh.scale.x;
+        this.shapeScale = 1;
 
         const speedMult = type === 'PHOTO' ? 0.3 : 2.0;
         this.spinSpeed = new THREE.Vector3(
@@ -145,7 +146,7 @@ export class Particle {
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
         if (mode === 'FOCUS') return isFocused ? 2.75 : this.baseScale * 0.45;
-        return this.baseScale;
+        return this.baseScale * this.shapeScale;
     }
 }
 

@@ -32,6 +32,15 @@ let cameraActive = true;
 let gestureSession = 0;
 let twoHandOpenFrames = 0;
 let wallCooldownUntil = 0;
+let wallExitFrames = 0;
+let wallEnteredAt = 0;
+
+window.addEventListener('huiba:photo-wall', (event) => {
+    if (event.detail?.enabled) {
+        wallEnteredAt = performance.now();
+        wallExitFrames = 0;
+    }
+});
 
 /** @returns {Promise<boolean>} 手势是否成功启用 */
 export async function initGestures() {
@@ -150,13 +159,6 @@ function processGestures(result) {
         return;
     }
     twoHandOpenFrames = 0;
-    // 照片墙是一个稳定的 Ending 状态。第二只手偶尔丢失时不能立刻被
-    // 单手“张开=散开”覆盖；通过按钮、W 键或重新聚合明确退出。
-    if (STATE.mode === 'WALL') {
-        setStatus(MODE_LABEL.WALL);
-        return;
-    }
-
     const lm = result.landmarks[0];
     const wrist = lm[0];
     const middleMCP = lm[9];   // 中指指根
@@ -190,6 +192,21 @@ function processGestures(result) {
     );
 
     const g = CONFIG.gestures;
+
+    // 照片墙保持稳定，避免第二只手偶尔丢失就立刻触发“单掌散开”。
+    // 但连续握拳 5 帧可以明确返回聚合状态，形成完整的手势闭环。
+    if (STATE.mode === 'WALL') {
+        const exitArmed = performance.now() - wallEnteredAt > 2500;
+        wallExitFrames = exitArmed && extensionRatio < g.fistExtensionRatio ? wallExitFrames + 1 : 0;
+        if (wallExitFrames >= 5) {
+            wallExitFrames = 0;
+            STATE.mode = 'TREE';
+            STATE.focusTarget = null;
+            window.dispatchEvent(new CustomEvent('huiba:photo-wall-exit', { detail: { source: 'gesture' } }));
+            setStatus('握拳 · 返回聚合');
+        } else setStatus('照片墙 · 握拳返回');
+        return;
+    }
 
     // 先判握拳：否则大拇指贴近食指时会被误判成「捏合」
     if (extensionRatio < g.fistExtensionRatio) {

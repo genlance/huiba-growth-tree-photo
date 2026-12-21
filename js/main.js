@@ -12,6 +12,7 @@ import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { particleSystem } from './particle.js';
 import { initBirthdayExperience, updateBirthdayExperience } from './birthday-theme.js';
+import { getActiveShape } from './shapes.js';
 
 function boot() {
     const tier = applyQuality();
@@ -78,7 +79,11 @@ function animate() {
 
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
-    if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+    const frontFacingShape = ['number', 'fortune'].includes(getActiveShape());
+    if (STATE.mode === 'TREE' && frontFacingShape) {
+        STATE.rotation.x += (0 - STATE.rotation.x) * 6.0 * dt;
+        STATE.rotation.y += (0 - STATE.rotation.y) * 6.0 * dt;
+    } else if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
         const targetY = STATE.hand.x * Math.PI * 0.9;
         const targetX = STATE.hand.y * Math.PI * 0.25;
         STATE.rotation.y += (targetY - STATE.rotation.y) * 3.0 * dt;

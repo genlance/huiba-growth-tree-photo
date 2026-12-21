@@ -196,7 +196,10 @@ export function setAggregateShape(name, age = activeAge) {
     activeAge = age;
     const generator = name === 'number' ? new NumberShapeGenerator(age) : generators[name] || generators.tree;
     const particles = particleSystem.filter((particle) => particle.type !== 'PHOTO' && !particle.isDust);
-    particles.forEach((particle, index) => particle.posTree.copy(generator.generate(index, particles.length)));
+    particles.forEach((particle, index) => {
+        particle.posTree.copy(generator.generate(index, particles.length));
+        particle.shapeScale = name === 'number' ? 0.38 : name === 'fortune' ? 0.5 : 1;
+    });
     window.dispatchEvent(new CustomEvent('huiba:shape-changed', { detail: { shape: activeShape, age: activeAge } }));
 }
 
