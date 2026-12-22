@@ -138,6 +138,9 @@ export function stopGestures() {
 function processGestures(result) {
     if (!result.landmarks?.length) {
         STATE.hand.detected = false;
+        STATE.spreadActive = false;
+        STATE.spreadProgress = 0;
+        twoHandOpenFrames = 0;
         setStatus('未检测到手');
         setDebug('—');
         return;
@@ -147,11 +150,40 @@ function processGestures(result) {
         const base = Math.hypot(points[9].x - points[0].x, points[9].y - points[0].y) || 1;
         return [points[8], points[12], points[16], points[20]].reduce((sum, t) => sum + Math.hypot(t.x - points[0].x, t.y - points[0].y), 0) / 4 / base;
     });
+    if (openness.length === 2 && openness.every((ratio) => ratio > CONFIG.gestures.openExtensionRatio) && STATE.gestureControlMode === 'magic') {
+        const palms = result.landmarks.slice(0, 2).map((points) => ({
+            x: points[9].x,
+            y: points[9].y,
+            size: Math.hypot(points[9].x - points[0].x, points[9].y - points[0].y) || .08,
+        }));
+        const distance = Math.hypot(palms[0].x - palms[1].x, palms[0].y - palms[1].y);
+        const raw = (distance / ((palms[0].size + palms[1].size) * .5) - 1.45) / 3.2;
+        const normalized = Math.max(0, Math.min(1, raw));
+        STATE.spreadProgress += (normalized - STATE.spreadProgress) * .16;
+        STATE.spreadActive = true;
+        STATE.mode = 'TREE';
+        STATE.focusTarget = null;
+        twoHandOpenFrames = normalized > .78 ? twoHandOpenFrames + 1 : 0;
+        if (twoHandOpenFrames >= 18 && performance.now() > wallCooldownUntil) {
+            twoHandOpenFrames = 0;
+            STATE.spreadActive = false;
+            STATE.spreadProgress = 0;
+            wallCooldownUntil = performance.now() + 1800;
+            STATE.mode = 'WALL';
+            window.dispatchEvent(new CustomEvent('huiba:photo-wall-request', { detail: { source: 'gesture' } }));
+            setStatus(MODE_LABEL.WALL);
+            return;
+        }
+        setStatus(`连续聚散 · ${Math.round(STATE.spreadProgress * 100)}%`);
+        return;
+    }
     if (openness.length === 2 && openness.every((ratio) => ratio > CONFIG.gestures.openExtensionRatio)) {
         twoHandOpenFrames++;
         if (twoHandOpenFrames >= 5 && performance.now() > wallCooldownUntil) {
             wallCooldownUntil = performance.now() + 1800;
             STATE.mode = 'WALL';
+            STATE.spreadActive = false;
+            STATE.spreadProgress = 0;
             STATE.focusTarget = null;
             window.dispatchEvent(new CustomEvent('huiba:photo-wall-request', { detail: { source: 'gesture' } }));
         }
@@ -159,6 +191,7 @@ function processGestures(result) {
         return;
     }
     twoHandOpenFrames = 0;
+    if (STATE.gestureControlMode === 'classic') STATE.spreadActive = false;
     const lm = result.landmarks[0];
     const wrist = lm[0];
     const middleMCP = lm[9];   // 中指指根
@@ -210,9 +243,11 @@ function processGestures(result) {
 
     // 先判握拳：否则大拇指贴近食指时会被误判成「捏合」
     if (extensionRatio < g.fistExtensionRatio) {
+        STATE.spreadActive = false;
         STATE.mode = 'TREE';
         STATE.focusTarget = null;
     } else if (pinchRatio < g.pinchRatio) {
+        STATE.spreadActive = false;
         if (STATE.mode !== 'FOCUS') {
             STATE.mode = 'FOCUS';
             const photos = particleSystem.filter((p) => p.type === 'PHOTO');
@@ -221,6 +256,7 @@ function processGestures(result) {
                 : null;
         }
     } else if (extensionRatio > g.openExtensionRatio) {
+        STATE.spreadActive = false;
         STATE.mode = 'SCATTER';
         STATE.focusTarget = null;
     }

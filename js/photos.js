@@ -28,6 +28,48 @@ const FRAME_MAT = new THREE.MeshStandardMaterial({
 
 let layoutQueued = false;
 let photoLayoutTheme = 'tree';
+let ornamentTheme = 'christmas';
+
+/** PhotoOrnament 的轻量实现：照片平面始终保持原比例，主题外壳只包围、不裁切照片。 */
+function createOrnamentSet(width, height) {
+    const sets = {};
+    const makeMat = (color, opacity = 1) => new THREE.MeshStandardMaterial({ color, metalness: .72, roughness: .2, transparent: opacity < 1, opacity });
+    const ring = (radius, tube, color) => new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 48), makeMat(color));
+
+    const christmas = new THREE.Group();
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(Math.max(width, height) * .72, 22, 18), new THREE.MeshPhysicalMaterial({ color: 0xdff7ef, transparent: true, opacity: .065, roughness: .16, metalness: .02, clearcoat: .65, depthWrite: false }));
+    glass.scale.z = .24; glass.position.z = .01;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, .22, 16), makeMat(0xd9b46a)); cap.position.y = height * .63 + .24;
+    const loop = ring(.19, .035, 0xd9b46a); loop.position.y = height * .63 + .46;
+    christmas.add(glass, cap, loop);
+
+    const birthday = new THREE.Group();
+    const heart = new THREE.Shape(); heart.moveTo(0, -.34); heart.bezierCurveTo(-.78, -.82, -.9, .32, 0, .78); heart.bezierCurveTo(.9, .32, .78, -.82, 0, -.34);
+    const heartLine = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(heart.getSpacedPoints(52).map(p => new THREE.Vector3(p.x * width, p.y * height, .02))), new THREE.LineBasicMaterial({ color: 0xf4d4c1, transparent: true, opacity: .9 }));
+    birthday.add(heartLine);
+
+    const newyear = new THREE.Group();
+    const top = new THREE.Mesh(new THREE.BoxGeometry(width * 1.34, .12, .09), makeMat(0xddb66f)); top.position.y = height * .72;
+    const bottom = top.clone(); bottom.position.y = -height * .72;
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .5, 6), makeMat(0xddb66f)); tassel.position.y = -height * .95;
+    newyear.add(top, bottom, tassel);
+
+    const cosmos = new THREE.Group();
+    const planetRing = ring(Math.max(width, height) * .78, .025, 0x78d9e7); planetRing.rotation.x = 1.12; planetRing.scale.y = .36;
+    const halo = ring(Math.max(width, height) * .66, .018, 0xeacb90); halo.material.transparent = true; halo.material.opacity = .65;
+    cosmos.add(planetRing, halo);
+
+    Object.assign(sets, { christmas, birthday, newyear, cosmos });
+    Object.entries(sets).forEach(([key, value]) => { value.name = `ornament-${key}`; value.visible = key === ornamentTheme; });
+    return sets;
+}
+
+export function applyPhotoOrnamentTheme(theme) {
+    ornamentTheme = ['christmas', 'birthday', 'newyear', 'cosmos'].includes(theme) ? theme : 'christmas';
+    photoMeshGroup.children.forEach((group) => {
+        Object.entries(group.userData.ornaments || {}).forEach(([key, ornament]) => { ornament.visible = key === ornamentTheme; });
+    });
+}
 
 export function initPhotos() {
     mainGroup.add(photoMeshGroup);
@@ -139,12 +181,17 @@ export function addPhotoToScene(texture) {
 
     const photo = new THREE.Mesh(
         new THREE.PlaneGeometry(width, height),
-        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false })
     );
     photo.position.z = 0.04;
 
     const group = new THREE.Group();
     group.add(frame, photo);
+    group.userData.frame = frame;
+    group.userData.ornaments = createOrnamentSet(width, height);
+    group.userData.ornamentRoot = new THREE.Group();
+    Object.values(group.userData.ornaments).forEach((ornament) => group.userData.ornamentRoot.add(ornament));
+    group.add(group.userData.ornamentRoot);
     group.scale.setScalar(0.8);
 
     photoMeshGroup.add(group);
@@ -231,6 +278,8 @@ export function setPhotoLayoutTheme(theme) {
     updatePhotoLayout();
     const colors = { cake: 0xebcb95, number: 0xebcb95, lantern: 0xddb66f, fortune: 0xddb66f, wishingTree: 0xddb66f, saturn: 0xd9ecff, galaxy: 0xd9ecff, solarSystem: 0xd9ecff };
     FRAME_MAT.color.setHex(colors[theme] || CONFIG.colors.champagneGold);
+    const themeMap = { cake: 'birthday', number: 'birthday', lantern: 'newyear', fortune: 'newyear', wishingTree: 'newyear', saturn: 'cosmos', galaxy: 'cosmos', solarSystem: 'cosmos' };
+    applyPhotoOrnamentTheme(themeMap[theme] || 'christmas');
 }
 
 export async function handleImageUpload(event) {

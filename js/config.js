@@ -64,6 +64,23 @@ export const CONFIG = {
     },
 };
 
+/**
+ * V2.1 配色不再依附于主题。主题决定叙事和形态，配色决定背景、材质、光效与 UI。
+ * 后续新增配色只需扩展此表，不需要改形态生成器。
+ */
+export const PALETTES = {
+    pineGold: { name: '松绿暖金', bg: 0x061d18, fog: 0x061d18, primary: 0x164d39, secondary: 0x45866a, metal: 0xd9b46a, light: 0xfff1ce, exposure: 1.42, bloom: 0.2 },
+    iceBlue: { name: '冰雪星蓝', bg: 0x08142a, fog: 0x08142a, primary: 0x274a78, secondary: 0x7eb7d8, metal: 0xc7e7f5, light: 0xf5faff, exposure: 1.72, bloom: 0.38 },
+    peachCream: { name: '奶油蜜桃', bg: 0x563a47, fog: 0x563a47, primary: 0xb67d88, secondary: 0xe6acaa, metal: 0xf4d4c1, light: 0xfff0df, exposure: 1.48, bloom: 0.24 },
+    orientalGold: { name: '东方鎏金', bg: 0x261219, fog: 0x261219, primary: 0x731d28, secondary: 0xbe413a, metal: 0xddb66f, light: 0xf6e6ca, exposure: 1.72, bloom: 0.36 },
+    dreamGalaxy: { name: '梦幻星河', bg: 0x050b1c, fog: 0x050b1c, primary: 0x172c59, secondary: 0x6854a6, metal: 0x78d9e7, light: 0xeacb90, exposure: 1.62, bloom: 0.48 },
+    blackGold: { name: '黑金典藏', bg: 0x080808, fog: 0x080808, primary: 0x29251e, secondary: 0x887044, metal: 0xd8b66f, light: 0xfff0c9, exposure: 1.68, bloom: 0.32 },
+};
+
+export const THEME_DEFAULT_PALETTE = {
+    christmas: 'pineGold', birthday: 'peachCream', newyear: 'orientalGold', cosmos: 'dreamGalaxy',
+};
+
 /** 运行时状态，模块之间共享读写。 */
 export const STATE = {
     mode: 'TREE',                  // TREE | SCATTER | FOCUS | WALL
@@ -71,6 +88,10 @@ export const STATE = {
     hand: { detected: false, x: 0, y: 0 },
     rotation: { x: 0, y: 0 },
     userControllingCamera: false,  // 鼠标拖拽期间暂停自转
+    palette: 'pineGold',
+    spreadProgress: 0,
+    spreadActive: false,
+    gestureControlMode: 'classic',
 };
 
 /**

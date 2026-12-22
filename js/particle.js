@@ -2,7 +2,7 @@
  * 单个粒子的行为：在「树形」「散开」「聚焦」三种目标位置之间插值。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, STATE } from './config.js';
 import { camera, mainGroup, clock } from './scene.js';
 import { damp } from './utils.js';
 
@@ -17,7 +17,7 @@ const _tmpTarget = new THREE.Vector3();
 const _invMatrix = new THREE.Matrix4();
 
 /** FOCUS 模式下被选中照片飞到的位置（世界坐标）。 */
-const FOCUS_WORLD_POS = new THREE.Vector3(0, 3, 28);
+const FOCUS_WORLD_POS = new THREE.Vector3(0, 3, 37);
 
 export const particleSystem = [];
 
@@ -95,8 +95,15 @@ export class Particle {
     update(dt, mode, focusTargetMesh) {
         const isFocused = mode === 'FOCUS' && this.mesh === focusTargetMesh;
 
+        if (this.type === 'PHOTO') {
+            if (this.mesh.userData.frame) this.mesh.userData.frame.visible = !isFocused;
+            if (this.mesh.userData.ornamentRoot) this.mesh.userData.ornamentRoot.visible = !isFocused;
+        }
+
         let target;
-        if (isFocused) {
+        if (STATE.spreadActive && mode !== 'FOCUS' && mode !== 'WALL') {
+            target = _tmpTarget.copy(this.posTree).lerp(this.posScatter, STATE.spreadProgress);
+        } else if (isFocused) {
             // 把世界坐标换算回 mainGroup 的局部坐标，这样树怎么转照片都停在镜头前
             _invMatrix.copy(mainGroup.matrixWorld).invert();
             target = _tmpTarget.copy(FOCUS_WORLD_POS).applyMatrix4(_invMatrix);
@@ -137,6 +144,7 @@ export class Particle {
     }
 
     targetScale(mode, isFocused) {
+        if (STATE.spreadActive && this.isDust) return this.baseScale * STATE.spreadProgress;
         if (mode === 'WALL' && this.type !== 'PHOTO') return 0;
         if (mode === 'WALL' && this.type === 'PHOTO') return this.baseScale * 1.8;
         if (this.isDust) {
@@ -145,7 +153,7 @@ export class Particle {
             return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
-        if (mode === 'FOCUS') return isFocused ? 2.75 : this.baseScale * 0.45;
+        if (mode === 'FOCUS') return isFocused ? 5.4 : this.baseScale * 0.32;
         return this.baseScale * this.shapeScale;
     }
 }

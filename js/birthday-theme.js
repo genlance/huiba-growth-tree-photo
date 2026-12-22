@@ -127,7 +127,7 @@ export function setBirthdayProfile(next) {
 
 export function setBirthdayStage(stage) {
     if (!root) return;
-    candle.visible = stage >= 2;
+    candle.visible = profile.shape !== 'number' && stage >= 2;
     if (flame) flame.visible = stage >= 2 && stage < 5;
     celebration.visible = stage >= 6;
     stageGlow.intensity = stage >= 2 ? 6 : 3.5;

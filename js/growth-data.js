@@ -27,8 +27,6 @@ function transaction(mode, action) {
 }
 
 export async function savePhotoFile(file) {
-    const stem = file.name.replace(/\.[^.]+$/, '');
-    const looksLikeCameraName = /^(?:IMG|DSC|PXL|MVIMG|VID|Screenshot|微信图片|照片)[-_ ]?\d+/i.test(stem) || /^\d{8}[-_]?\d{4,6}$/.test(stem);
     const record = {
         id: crypto.randomUUID(),
         name: file.name,
@@ -37,7 +35,7 @@ export async function savePhotoFile(file) {
         captureDate: '',
         age: '',
         // 原始文件名仅留在 name 字段供管理使用，绝不直接作为成长标题。
-        event: looksLikeCameraName ? '成长瞬间' : stem,
+        event: '成长瞬间',
         story: '',
         visible: true,
     };

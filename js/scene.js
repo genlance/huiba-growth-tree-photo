@@ -11,7 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-import { CONFIG, STATE } from './config.js';
+import { CONFIG, STATE, PALETTES, THEME_DEFAULT_PALETTE } from './config.js';
 
 export let scene;
 export let camera;
@@ -65,7 +65,7 @@ function setupLights() {
     innerLight.position.set(0, 5, 0);
     mainGroup.add(innerLight);
 
-    const spotGold = new THREE.SpotLight(0xffcc66, 1200);
+    const spotGold = new THREE.SpotLight(0xffcc66, 680);
     spotGold.position.set(30, 40, 40);
     spotGold.angle = 0.5;
     spotGold.penumbra = 0.5;
@@ -111,7 +111,7 @@ function setupPostProcessing() {
     );
     // 普通照片中的白衣/窗户不能进入 Bloom；主题发光材质使用 >1 的亮度，
     // 提高阈值后仍保留星光，但不会把宝宝照片烧成白斑。
-    bloomPass.threshold = 0.92;
+    bloomPass.threshold = 1.04;
     bloomPass.strength = 0.5;
     bloomPass.radius = 0.4;
 
@@ -129,11 +129,18 @@ const SCENE_THEMES = {
 
 export function applySceneTheme(name) {
     const theme = SCENE_THEMES[name] || SCENE_THEMES.christmas;
-    scene.background.setHex(theme.bg);
-    scene.fog.color.setHex(theme.fog);
+    const paletteKey = THEME_DEFAULT_PALETTE[name] || 'pineGold';
+    const palette = PALETTES[paletteKey];
+    STATE.palette = paletteKey;
+    scene.background.setHex(palette.bg ?? theme.bg);
+    scene.fog.color.setHex(palette.fog ?? theme.fog);
     scene.fog.density = theme.fogDensity;
-    renderer.toneMappingExposure = theme.exposure;
-    if (bloomPass) bloomPass.strength = theme.bloom;
+    renderer.toneMappingExposure = palette.exposure ?? theme.exposure;
+    if (bloomPass) bloomPass.strength = palette.bloom ?? theme.bloom;
+    document.documentElement.style.setProperty('--bg', `#${palette.bg.toString(16).padStart(6, '0')}`);
+    document.documentElement.style.setProperty('--deep', `#${palette.primary.toString(16).padStart(6, '0')}`);
+    document.documentElement.style.setProperty('--gold', `#${palette.metal.toString(16).padStart(6, '0')}`);
+    document.documentElement.style.setProperty('--cream', `#${palette.light.toString(16).padStart(6, '0')}`);
     const lightPalettes = {
         christmas: [0xffffff, 0xffaa00, 0xffcc66, 0x6688ff, 0xffeebb],
         birthday: [0xfff4ed, 0xff91bf, 0xffc6a3, 0xa78bff, 0xffe5cf],

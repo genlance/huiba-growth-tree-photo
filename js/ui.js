@@ -1,4 +1,5 @@
 import { STATE } from './config.js';
+import { particleSystem } from './particle.js';
 import { handleImageUpload, setPhotoWall, photoCount } from './photos.js';
 import { isDemoMode } from './demo.js';
 import { updatePhotoRecord } from './growth-data.js';
@@ -24,13 +25,25 @@ const memories = [];
 let birthdayProfile = loadBirthdayProfile();
 let birthdayStage = 1;
 let birthdayAudio = null;
-const THEME_SHAPES = { newyear: ['lantern', 'fortune', 'wishingTree'], cosmos: ['saturn', 'galaxy', 'solarSystem'] };
-const SHAPE_NAMES = { lantern: '新春宫灯', fortune: '金色福字', wishingTree: '新春许愿树', saturn: '土星成长环', galaxy: '螺旋成长银河', solarSystem: '宝宝太阳系' };
+const THEME_SHAPES = { christmas: ['tree', 'wreath', 'heart', 'starCloud'], birthday: ['cake', 'number'], newyear: ['lantern', 'fortune', 'wishingTree'], cosmos: ['saturn', 'galaxy', 'solarSystem'] };
+const SHAPE_NAMES = { tree: '完整圣诞树', wreath: '圣诞花环', heart: '星光爱心', starCloud: '星光云', cake: '三层生日蛋糕', number: '年龄数字', lantern: '新春宫灯', fortune: '完整福字', wishingTree: '新春许愿树', saturn: '土星成长环', galaxy: '螺旋成长银河', solarSystem: '宝宝太阳系' };
 
 export function initUI() {
     statusEl = document.getElementById('status-info');
     debugEl = document.getElementById('debug-info');
     onboardingEl = document.getElementById('onboarding');
+    const gestureMode = document.getElementById('gesture-mode');
+    // 经典模式必须是每次启动的安全默认值：双掌张开首先应可靠进入照片墙。
+    // 魔法连续控制仍可在本次体验中主动选择，但不跨会话悄悄改变双掌含义。
+    STATE.gestureControlMode = 'classic';
+    localStorage.setItem('huiba-growth-tree:gesture-mode', 'classic');
+    gestureMode.value = STATE.gestureControlMode;
+    gestureMode.addEventListener('change', () => {
+        STATE.gestureControlMode = gestureMode.value;
+        STATE.spreadActive = false;
+        localStorage.setItem('huiba-growth-tree:gesture-mode', gestureMode.value);
+        toast(gestureMode.value === 'magic' ? '魔法模式：双手距离连续控制聚散' : '经典模式：双掌张开进入照片墙');
+    });
     document.getElementById('file-input').addEventListener('change', handleImageUpload);
     document.getElementById('folder-input').addEventListener('change', handleImageUpload);
     document.getElementById('import-btn').addEventListener('click', () => {
@@ -64,6 +77,7 @@ export function initUI() {
     });
     window.addEventListener('huiba:photo-wall-request', () => enterPhotoWall());
     window.addEventListener('huiba:photo-wall-exit', () => exitPhotoWall());
+    window.addEventListener('huiba:focus-memory', onFocusMemory);
     window.addEventListener('resize', () => { if (STATE.mode === 'WALL') setPhotoWall(true); });
     initWallUI();
     window.addEventListener('keydown', onKeyDown);
@@ -126,7 +140,6 @@ function enterPhotoWall() {
     document.getElementById('photo-wall-stage').hidden = false;
     document.getElementById('wall-caption').hidden = false;
     document.querySelector('#photo-wall-btn b').textContent = '退出照片墙';
-    toast('照片墙已展开 · 双手张开也可触发');
 }
 function exitPhotoWall() {
     STATE.mode = 'TREE'; STATE.focusTarget = null;
@@ -171,12 +184,15 @@ function renderMemory() {
     document.getElementById('memory-date').value = item.captureDate || '';
     document.getElementById('memory-age').value = item.age || '';
     document.getElementById('memory-story').value = item.story || '';
-    renderCaption(item);
+    renderCaption(STATE.mode === 'FOCUS' ? item : null);
 }
 
 function displayEvent(value) {
     const text = (value || '').trim();
-    return /^(?:IMG|DSC|PXL|MVIMG|VID|Screenshot|微信图片|照片)[-_ ]?\d+/i.test(text) || /^\d{8}[-_]?\d{4,6}$/.test(text) ? '成长瞬间' : (text || '成长瞬间');
+    const fileLike = /^(?:IMG|DSC|PXL|MVIMG|VID|Screenshot|微信图片|照片|og-image|image|photo)[-_ ]?\d*/i.test(text)
+        || /^\d{8}[-_]?\d{4,6}$/.test(text)
+        || /\.(?:jpe?g|png|webp|heic)$/i.test(text);
+    return fileLike ? '成长瞬间' : (text || '成长瞬间');
 }
 
 function moveMemory(step) {
@@ -202,13 +218,24 @@ async function saveMemory() {
 
 function renderCaption(item) {
     const caption = document.getElementById('story-caption');
-    if (!item) { caption.hidden = true; return; }
-    document.getElementById('caption-meta').textContent = [item.captureDate, item.age].filter(Boolean).join(' · ') || '成长瞬间';
-    document.getElementById('caption-title').textContent = displayEvent(item.event);
-    document.getElementById('caption-story').textContent = item.story || '这一刻，正在被星光记住。';
+    const customTitle = displayEvent(item?.event) !== '成长瞬间' ? displayEvent(item.event) : '';
+    const hasCopy = !!item && !!(customTitle || item.captureDate || item.age || item.story?.trim());
+    if (!hasCopy || STATE.mode !== 'FOCUS') { caption.hidden = true; return; }
+    document.getElementById('caption-meta').textContent = [item.captureDate, item.age].filter(Boolean).join(' · ');
+    document.getElementById('caption-title').textContent = customTitle;
+    document.getElementById('caption-story').textContent = item.story || '';
     caption.hidden = false;
     caption.classList.remove('caption-enter');
     requestAnimationFrame(() => caption.classList.add('caption-enter'));
+}
+
+function onFocusMemory(event) {
+    if (!event.detail?.active || !event.detail.mesh) return renderCaption(null);
+    const photos = particleSystem.filter((particle) => particle.type === 'PHOTO').map((particle) => particle.mesh);
+    const index = photos.indexOf(event.detail.mesh);
+    if (index < 0 || !memories[index]) return renderCaption(null);
+    currentIndex = index;
+    renderMemory();
 }
 
 function renderDraftCaption() {
@@ -232,6 +259,17 @@ function cycleThemeShape() {
     const theme = document.documentElement.dataset.theme;
     const shapes = THEME_SHAPES[theme];
     if (!shapes) return;
+    if (theme === 'birthday') {
+        const current = birthdayProfile.shape || 'cake';
+        const next = shapes[(shapes.indexOf(current) + 1) % shapes.length];
+        birthdayProfile = { ...birthdayProfile, shape: next };
+        localStorage.setItem(BIRTHDAY_KEY, JSON.stringify(birthdayProfile));
+        setBirthdayProfile(birthdayProfile);
+        setAggregateShape(next, birthdayProfile.age);
+        setPhotoLayoutTheme(next);
+        toast(`聚合形态：${SHAPE_NAMES[next]}`);
+        return;
+    }
     const current = localStorage.getItem(`huiba-growth-tree:${theme}-shape`) || shapes[0];
     const next = shapes[(shapes.indexOf(current) + 1) % shapes.length];
     localStorage.setItem(`huiba-growth-tree:${theme}-shape`, next);
@@ -243,6 +281,8 @@ function cycleThemeShape() {
 function applyTheme(name, announce) {
     const index = Math.max(0, THEMES.indexOf(name));
     const key = THEMES[index];
+    STATE.spreadActive = false;
+    STATE.spreadProgress = 0;
     document.documentElement.dataset.theme = key;
     applySceneTheme(key);
     applyTreeTheme(key);
@@ -250,7 +290,7 @@ function applyTheme(name, announce) {
     const isBirthday = key === 'birthday';
     setBirthdayActive(isBirthday);
     const birthdayShape = birthdayProfile.shape || 'cake';
-    const themeShape = isBirthday ? birthdayShape : key === 'newyear' ? (localStorage.getItem('huiba-growth-tree:newyear-shape') || 'lantern') : key === 'cosmos' ? (localStorage.getItem('huiba-growth-tree:cosmos-shape') || 'saturn') : 'tree';
+    const themeShape = isBirthday ? birthdayShape : key === 'christmas' ? (localStorage.getItem('huiba-growth-tree:christmas-shape') || 'tree') : key === 'newyear' ? (localStorage.getItem('huiba-growth-tree:newyear-shape') || 'lantern') : key === 'cosmos' ? (localStorage.getItem('huiba-growth-tree:cosmos-shape') || 'saturn') : 'tree';
     setAggregateShape(themeShape, birthdayProfile.age);
     setPhotoLayoutTheme(themeShape);
     const subtitles = ['宝宝的成长圣诞树', '宝宝的生日成长派对', '宝宝的新年许愿树', '宝宝的宇宙成长树'];
@@ -285,6 +325,7 @@ function initBirthdayUI() {
     document.getElementById('birthday-autoplay').addEventListener('click', runBirthdayCeremony);
     document.getElementById('ceremony-btn').addEventListener('click', showCeremony);
     document.getElementById('ceremony-next').addEventListener('click', nextBirthdayStage);
+    document.getElementById('ceremony-close').addEventListener('click', closeBirthdayCeremony);
     document.getElementById('birthday-music').addEventListener('change', loadBirthdayMusic);
     document.getElementById('birthday-music-toggle').addEventListener('click', toggleBirthdayMusic);
     window.addEventListener('huiba:birthday-stage', renderBirthdayStage);
@@ -321,6 +362,13 @@ function showCeremony() {
 function nextBirthdayStage() {
     birthdayStage = birthdayStage >= 7 ? 1 : birthdayStage + 1;
     setBirthdayStage(birthdayStage);
+}
+
+function closeBirthdayCeremony() {
+    document.getElementById('ceremony-overlay').hidden = true;
+    document.getElementById('birthday-settings').hidden = true;
+    if (birthdayAudio && !birthdayAudio.paused) birthdayAudio.pause();
+    setBirthdayStage(1);
 }
 
 async function runBirthdayCeremony() {
@@ -426,7 +474,8 @@ function toggleOnboarding(show) {
 function onKeyDown(event) {
     if (/INPUT|TEXTAREA/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || isDemoMode()) return;
     if (event.key === 'Escape') {
-        if (document.body.classList.contains('presentation-mode')) exitPresentation();
+        if (!document.getElementById('ceremony-overlay').hidden || !document.getElementById('birthday-settings').hidden) closeBirthdayCeremony();
+        else if (document.body.classList.contains('presentation-mode')) exitPresentation();
         else toggleOnboarding(false);
         return;
     }

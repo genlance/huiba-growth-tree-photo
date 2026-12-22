@@ -14,6 +14,9 @@ import { particleSystem } from './particle.js';
 import { initBirthdayExperience, updateBirthdayExperience } from './birthday-theme.js';
 import { getActiveShape } from './shapes.js';
 
+let lastFocusTarget = null;
+let lastFocusMode = '';
+
 function boot() {
     const tier = applyQuality();
     console.info(
@@ -69,6 +72,7 @@ function animate() {
     mainGroup.updateMatrixWorld(true);
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
+    syncFocusedMemory();
     updateSnow(dt);
     updateStar();
     updateBirthdayExperience(dt);
@@ -77,9 +81,18 @@ function animate() {
     composer.render();
 }
 
+function syncFocusedMemory() {
+    if (lastFocusTarget === STATE.focusTarget && lastFocusMode === STATE.mode) return;
+    lastFocusTarget = STATE.focusTarget;
+    lastFocusMode = STATE.mode;
+    window.dispatchEvent(new CustomEvent('huiba:focus-memory', {
+        detail: { active: STATE.mode === 'FOCUS', mesh: STATE.focusTarget },
+    }));
+}
+
 /** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
-    const frontFacingShape = ['number', 'fortune'].includes(getActiveShape());
+    const frontFacingShape = ['number', 'fortune', 'heart', 'wreath'].includes(getActiveShape());
     if (STATE.mode === 'TREE' && frontFacingShape) {
         STATE.rotation.x += (0 - STATE.rotation.x) * 6.0 * dt;
         STATE.rotation.y += (0 - STATE.rotation.y) * 6.0 * dt;

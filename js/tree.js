@@ -25,8 +25,11 @@ export function createTree() {
     ]);
 
     const geo = {
-        sphere: new THREE.SphereGeometry(0.5, 32, 32),
-        box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
+        dust: new THREE.TetrahedronGeometry(0.16, 0),
+        glow: new THREE.SphereGeometry(0.32, 12, 10),
+        sphere: new THREE.SphereGeometry(0.46, 18, 14),
+        box: new THREE.BoxGeometry(0.38, 0.38, 0.38),
+        focus: new THREE.OctahedronGeometry(0.42, 0),
         cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
     };
 
@@ -48,16 +51,19 @@ export function createTree() {
             emissive: 0x330000,
         }),
         cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
+        stardust: new THREE.MeshStandardMaterial({ color: 0x75a889, roughness: 0.72, metalness: 0.08, transparent: true, opacity: 0.82 }),
+        softGlow: new THREE.MeshBasicMaterial({ color: 0xffe5a6, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false }),
+        focus: new THREE.MeshStandardMaterial({ color: 0xfff1ce, emissive: 0xd9b46a, emissiveIntensity: 0.55, metalness: 0.55, roughness: 0.22 }),
     };
     treeMaterials = mat;
 
     // 每种装饰物的出现权重，加起来是 1
     const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
-        { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
-        { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
+        { type: 'STARDUST',     geo: geo.dust,   mat: mat.stardust, weight: 0.55, scale: [0.22, 0.48] },
+        { type: 'SOFT_GLOW',    geo: geo.glow,   mat: mat.softGlow, weight: 0.25, scale: [0.24, 0.62] },
+        { type: 'METAL',        geo: geo.sphere, mat: mat.gold,     weight: 0.12, scale: [0.35, 0.76] },
+        { type: 'THEME_ORNAMENT', geo: geo.cane, mat: mat.cane,     weight: 0.06, scale: [0.42, 0.78] },
+        { type: 'FOCUS_LIGHT',  geo: geo.focus,  mat: mat.focus,    weight: 0.02, scale: [0.55, 0.9] },
     ];
 
     // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
@@ -71,7 +77,8 @@ export function createTree() {
 
         for (let i = 0; i < total; i++) {
             const holder = new THREE.Object3D();
-            holder.scale.setScalar(0.4 + Math.random() * 0.5);
+            const [minScale, maxScale] = kind.scale;
+            holder.scale.setScalar(minScale + Math.random() * (maxScale - minScale));
             holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
             particleSystem.push(new Particle(holder, kind.type, false, { mesh: instanced, index: i }));
         }
@@ -253,6 +260,10 @@ export function applyTreeTheme(name) {
     treeMaterials?.gold.color.setHex(style.gold);
     treeMaterials?.green.color.setHex(style.green);
     treeMaterials?.red.color.setHex(style.red);
+    treeMaterials?.stardust.color.setHex(style.green);
+    treeMaterials?.softGlow.color.setHex(style.star);
+    treeMaterials?.focus.color.setHex(style.star);
+    treeMaterials?.focus.emissive.setHex(style.emissive);
     if (star) {
         // 五角星只属于圣诞树；其他独立主题使用各自顶部/核心装饰。
         star.visible = activeTheme === 'christmas';

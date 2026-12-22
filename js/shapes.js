@@ -19,6 +19,45 @@ export class TreeShapeGenerator extends ShapeGenerator {
     }
 }
 
+/** 圣诞花环：厚实环体，避免只是一条二维圆线。 */
+export class WreathShapeGenerator extends ShapeGenerator {
+    generate(index, total) {
+        const a = index * 2.3999632297;
+        const u = ((index * 47) % 101) / 101 * Math.PI * 2;
+        const major = 7.2;
+        const minor = 1.75 * (0.72 + ((index * 19) % 17) / 55);
+        return new THREE.Vector3(
+            Math.cos(a) * (major + Math.cos(u) * minor),
+            Math.sin(a) * (major + Math.cos(u) * minor) + .5,
+            Math.sin(u) * minor
+        );
+    }
+}
+
+/** 圣诞爱心：用参数曲线形成饱满、有厚度的立体心形。 */
+export class HeartShapeGenerator extends ShapeGenerator {
+    generate(index, total) {
+        const t = (index / total) * Math.PI * 2;
+        const shell = .72 + ((index * 29) % 31) / 100;
+        const x = 16 * Math.pow(Math.sin(t), 3) * .48 * shell;
+        const y = (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) * .48 * shell;
+        const z = (((index * 37) % 29) / 28 - .5) * 2.8;
+        return new THREE.Vector3(x, y + .5, z);
+    }
+}
+
+/** 星光云：多团柔和椭球组成，不复用圣诞树锥体。 */
+export class StarCloudShapeGenerator extends ShapeGenerator {
+    generate(index) {
+        const lobes = [[-5,1.2,3.4],[0,2.2,4.6],[5,.8,3.2],[-2,-1.8,3.8],[3,-2,3.5]];
+        const lobe = lobes[index % lobes.length];
+        const a = index * 2.3999632297;
+        const z = 1 - 2 * (((index * 41) % 997) / 997);
+        const r = Math.sqrt(Math.max(0, 1-z*z)) * lobe[2] * (.55 + ((index * 13) % 17) / 34);
+        return new THREE.Vector3(lobe[0] + Math.cos(a)*r, lobe[1] + z*lobe[2]*.62, Math.sin(a)*r*.7);
+    }
+}
+
 export class CakeShapeGenerator extends ShapeGenerator {
     constructor() {
         super();
@@ -184,7 +223,7 @@ function sampleTextPoints(text, font) {
 }
 
 const generators = {
-    tree: new TreeShapeGenerator(), cake: new CakeShapeGenerator(), lantern: new LanternShapeGenerator(),
+    tree: new TreeShapeGenerator(), wreath: new WreathShapeGenerator(), heart: new HeartShapeGenerator(), starCloud: new StarCloudShapeGenerator(), cake: new CakeShapeGenerator(), lantern: new LanternShapeGenerator(),
     fortune: new FortuneShapeGenerator(), wishingTree: new WishingTreeShapeGenerator(), saturn: new SaturnShapeGenerator(),
     galaxy: new GalaxyShapeGenerator(), solarSystem: new SolarSystemShapeGenerator(),
 };
@@ -197,8 +236,11 @@ export function setAggregateShape(name, age = activeAge) {
     const generator = name === 'number' ? new NumberShapeGenerator(age) : generators[name] || generators.tree;
     const particles = particleSystem.filter((particle) => particle.type !== 'PHOTO' && !particle.isDust);
     particles.forEach((particle, index) => {
-        particle.posTree.copy(generator.generate(index, particles.length));
-        particle.shapeScale = name === 'number' ? 0.38 : name === 'fortune' ? 0.5 : 1;
+        // 粒子按材质分批创建，直接使用连续索引会让某种材质独占形态的半边。
+        // 互质步长把五层材质稳定、均匀地铺满整个轮廓，避免“半棵树”。
+        const distributedIndex = (index * 997) % particles.length;
+        particle.posTree.copy(generator.generate(distributedIndex, particles.length));
+        particle.shapeScale = name === 'number' ? 0.42 : name === 'fortune' ? 0.72 : 1;
     });
     window.dispatchEvent(new CustomEvent('huiba:shape-changed', { detail: { shape: activeShape, age: activeAge } }));
 }

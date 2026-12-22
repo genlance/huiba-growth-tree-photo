@@ -5,6 +5,7 @@
   <title>晖爸成长树 · 把成长挂在星光里</title>
   <meta name="description" content="在设备本地保存宝宝成长照片，用3D粒子与手势点亮家庭回忆。"><meta name="theme-color" content="#081522">
   <link rel="stylesheet" href="css/style.css">
+  <style>.photo-wall-stage{padding:2.5vh 2vw 15vh}.presentation-mode .photo-wall-stage{padding:2vh 1.5vw 13vh}.presentation-mode .wall-caption{bottom:2vh}.birthday-settings{overflow-x:hidden}.birthday-settings .settings-head{position:sticky;top:-24px;z-index:4;margin:-24px -24px 14px;padding:20px 24px 12px;background:linear-gradient(#221627 82%,transparent)}.ceremony-overlay .ceremony-close{position:fixed;top:22px;right:22px;margin:0;padding:8px 14px;border-color:rgba(255,240,226,.45);background:rgba(30,17,34,.82);font-size:14px;z-index:3}</style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"}}</script>
 </head>
 <body>
@@ -66,10 +67,12 @@
     </div>
     <div class="settings-actions"><button id="birthday-apply" type="button">应用生日设置</button><button id="birthday-autoplay" type="button">一键播放完整仪式</button></div>
   </section>
-  <section class="ceremony-overlay" id="ceremony-overlay" hidden><div class="ceremony-step" id="ceremony-step"></div><h2 id="ceremony-title"></h2><p id="ceremony-message"></p><button id="ceremony-next" type="button">下一步</button></section>
+  <section class="ceremony-overlay" id="ceremony-overlay" hidden><button class="ceremony-close" id="ceremony-close" type="button" aria-label="退出生日仪式">× 退出仪式</button><div class="ceremony-step" id="ceremony-step"></div><h2 id="ceremony-title"></h2><p id="ceremony-message"></p><button id="ceremony-next" type="button">下一步</button></section>
   <section id="onboarding" hidden><div class="onboarding-card"><div class="eyebrow">亲子手势互动</div><h2>用手势点亮成长树</h2>
     <ul class="gesture-list"><li><span>✊</span><strong>握拳</strong><small>粒子聚合成主题主体</small></li><li><span>🖐️</span><strong>张开手掌</strong><small>粒子散开成星空</small></li><li><span>🙌</span><strong>双手张开</strong><small>平铺全部照片墙</small></li><li><span>🤏</span><strong>双指捏合</strong><small>选中并放大照片</small></li></ul>
-    <p class="privacy-note">摄像头画面只在当前设备中用于手势识别，不上传、不保存。没有摄像头时仍可使用鼠标、触屏及键盘操作。</p><button class="primary-btn" id="onboarding-close" type="button">开始体验</button>
+    <p class="privacy-note">摄像头画面只在当前设备中用于手势识别，不上传、不保存。没有摄像头时仍可使用鼠标、触屏及键盘操作。</p>
+    <label class="gesture-mode-setting">手势模式<select id="gesture-mode"><option value="classic">经典模式 · 双掌进入照片墙</option><option value="magic">魔法模式 · 双手距离连续聚散</option></select></label>
+    <button class="primary-btn" id="onboarding-close" type="button">开始体验</button>
   </div></section>
   <div id="webcam-wrapper"><video id="webcam" autoplay playsinline muted></video><div id="debug-info">—</div><div id="status-info">正在初始化…</div></div>
   <div class="toast" id="toast" role="status"></div><script type="module" src="js/main.js"></script>
